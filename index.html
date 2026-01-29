@@ -1,0 +1,411 @@
+// 美容室メニュー表 JavaScript
+
+class BeautyMenu {
+    constructor() {
+        this.selectedCourse = null;
+        this.selectedProduct = null;
+        this.selectedCategory = null;
+        
+        // メニューカテゴリの基本価格
+        this.categoryPrices = {
+            cut: 4500,
+            'cut-color': 9000,
+            straightening: 19500, // 縮毛矯正&カットを¥19,500に固定
+            perm: 10500,
+            treatment: 1500
+        };
+        
+        // コース追加料金
+        this.courseSurcharges = {
+            light: 2000,
+            basic: 4000,
+            premium: 7000
+        };
+        
+        // 製品価格（従来通り）
+        this.productPrices = {
+            kerafors: 1200,
+            angie: 800,
+            nectar: 1500
+        };
+        
+        // ケア剤価格（コースによる）
+        this.careProductPrices = {
+            light: {
+                kerafors: 1000,
+                angie: 1000,
+                nectar: 1000
+            },
+            basic: {
+                kerafors: 0,
+                angie: 0,
+                nectar: 0
+            },
+            premium: {
+                kerafors: 0,
+                angie: 0,
+                nectar: 0
+            }
+        };
+        
+        this.init();
+    }
+
+    init() {
+        this.bindEvents();
+        this.loadProductImages();
+    }
+
+    bindEvents() {
+        // メニューカテゴリ選択イベント
+        document.querySelectorAll('.category-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                this.selectCategory(e.currentTarget);
+            });
+        });
+
+        // コース選択イベント（通常のコースカード）
+        document.querySelectorAll('.course-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                this.selectCourse(e.currentTarget);
+            });
+        });
+
+        // 横並びコース選択イベント
+        document.querySelectorAll('.course-card-horizontal').forEach(card => {
+            card.addEventListener('click', (e) => {
+                this.selectCourse(e.currentTarget);
+            });
+        });
+
+        // 製品選択イベント
+        document.querySelectorAll('.product-card').forEach(card => {
+            card.addEventListener('click', (e) => {
+                this.selectProduct(e.currentTarget);
+            });
+        });
+
+        // リセットボタン
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            this.resetSelection();
+        });
+    }
+
+    selectCourse(courseElement) {
+        // 既存の選択をクリア（通常のコースカードと横並びコースカード両方）
+        document.querySelectorAll('.course-card, .course-card-horizontal').forEach(card => {
+            card.classList.remove('selected');
+        });
+
+        // 新しい選択を適用
+        courseElement.classList.add('selected');
+        this.selectedCourse = courseElement.dataset.course;
+
+        // ベーシックコースとプレミアムコースを選択した時のみ製品セクションを表示
+        if (this.selectedCourse === 'basic' || this.selectedCourse === 'premium') {
+            document.getElementById('productSection').style.display = 'block';
+        } else {
+            document.getElementById('productSection').style.display = 'none';
+            this.selectedProduct = null; // 製品選択をクリア
+            // 製品の選択状態もクリア
+            document.querySelectorAll('.product-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+        }
+        
+        // スムーズスクロール
+        courseElement.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        
+        // 金額を更新
+        this.updateTotal();
+        
+        // 確認セクションを更新
+        this.updateConfirmation();
+    }
+
+    selectCategory(categoryElement) {
+        // カテゴリの選択をクリア
+        document.querySelectorAll('.category-card').forEach(card => {
+            card.classList.remove('selected');
+        });
+
+        // 新しいカテゴリを選択
+        categoryElement.classList.add('selected');
+        this.selectedCategory = categoryElement.dataset.category;
+        
+        this.log('選択されたカテゴリ: ' + this.selectedCategory);
+        
+        // コース選択をリセット
+        this.selectedCourse = null;
+        document.querySelectorAll('.course-card, .course-card-horizontal').forEach(card => {
+            card.classList.remove('selected');
+        });
+        
+        // 製品選択をリセット
+        this.selectedProduct = null;
+        document.querySelectorAll('.product-card').forEach(card => {
+            card.classList.remove('selected');
+        });
+        
+        // 特殊条件：縮毛矯正&カットの場合はプレミアムコースを自動選択
+        if (this.selectedCategory === 'straightening') {
+            this.forcePremiumCourse();
+            // 縮毛矯正&カットは常に¥19,500
+            this.log('縮毛矯正&カット: 固定価格¥19,500');
+        } else {
+            // 通常のカテゴリの場合、コース選択を有効化
+            this.enableCourseSelection();
+        }
+        
+        // 金額を更新
+        this.updateTotal();
+        this.updateConfirmation();
+    }
+
+    forcePremiumCourse() {
+        // 縮毛矯正&カットの場合、プレミアムコースを自動選択
+        this.log('縮毛矯正&カットのため、プレミアムコースを自動選択');
+        
+        // すべてのコースカードを無効化して、プレミアムのみ有効化
+        document.querySelectorAll('.course-card, .course-card-horizontal').forEach(card => {
+            card.classList.remove('selected');
+            card.style.opacity = '0.5';
+            card.style.pointerEvents = 'none';
+        });
+        
+        // プレミアムコースのみ有効化して選択
+        const premiumCards = document.querySelectorAll('[data-course="premium"]');
+        premiumCards.forEach(card => {
+            card.style.opacity = '1';
+            card.style.pointerEvents = 'auto';
+            card.classList.add('selected');
+        });
+        
+        this.selectedCourse = 'premium';
+        
+        // プレミアムコースは製品選択を表示
+        document.getElementById('productSection').style.display = 'block';
+    }
+
+    enableCourseSelection() {
+        // すべてのコースカードを有効化
+        document.querySelectorAll('.course-card, .course-card-horizontal').forEach(card => {
+            card.style.opacity = '1';
+            card.style.pointerEvents = 'auto';
+        });
+    }
+
+    selectProduct(productElement) {
+        // 既存の選択をクリア
+        document.querySelectorAll('.product-card').forEach(card => {
+            card.classList.remove('selected');
+        });
+
+        // 新しい選択を適用
+        productElement.classList.add('selected');
+        this.selectedProduct = productElement.dataset.product;
+
+        // 金額を更新
+        this.updateTotal();
+        
+        // 確認セクションを更新
+        this.updateConfirmation();
+    }
+
+    updateTotal() {
+        let total = 0;
+
+        // 縮毛矯正&カットの場合は常に¥19,500
+        if (this.selectedCategory === 'straightening') {
+            total = 19500;
+            this.log('縮毛矯正&カット: 固定価格¥19,500');
+        } else {
+            // カテゴリ基本価格を加算
+            if (this.selectedCategory && this.categoryPrices[this.selectedCategory]) {
+                total += this.categoryPrices[this.selectedCategory];
+            }
+            
+            // コース追加料金を加算
+            if (this.selectedCourse && this.courseSurcharges[this.selectedCourse]) {
+                total += this.courseSurcharges[this.selectedCourse];
+            }
+        }
+        
+        // 製品価格を加算（ベーシック・プレミアムコースの場合のみ）
+        if (this.selectedProduct && this.productPrices[this.selectedProduct]) {
+            if (this.selectedCourse === 'basic' || this.selectedCourse === 'premium') {
+                total += this.productPrices[this.selectedProduct];
+            }
+        }
+
+        // 表示を更新
+        const totalElement = document.getElementById('totalAmount');
+        totalElement.textContent = `¥${total.toLocaleString()}`;
+
+        // アニメーション効果
+        totalElement.style.transform = 'scale(1.1)';
+        setTimeout(() => {
+            totalElement.style.transform = 'scale(1)';
+        }, 200);
+        
+        this.log(`合計金額更新: ¥${total.toLocaleString()}`);
+    }
+
+    updateCareProductPrices() {
+        // 現在のコースに基づいてケア剤価格を更新
+        const productCards = document.querySelectorAll('.product-card');
+        
+        productCards.forEach(card => {
+            const product = card.dataset.product;
+            const priceElement = card.querySelector('.product-price');
+            
+            if (this.selectedCourse && this.careProductPrices[this.selectedCourse]) {
+                const price = this.careProductPrices[this.selectedCourse][product];
+                if (price === 0) {
+                    priceElement.textContent = 'セット料金に含まれます';
+                    priceElement.style.color = '#28a745';
+                    priceElement.style.fontSize = '0.9rem';
+                } else {
+                    priceElement.textContent = `+¥${price.toLocaleString()}`;
+                    priceElement.style.color = '#d4af37';
+                    priceElement.style.fontSize = '1rem';
+                }
+            }
+        });
+    }
+
+    log(message) {
+        // デバッグ用のログ（必要に応じてconsole.logを有効化）
+        console.log('[美容室メニュー]', message);
+    }
+
+    updateConfirmation() {
+        const confirmationSection = document.getElementById('confirmationSection');
+        const selectedCourseSpan = document.getElementById('selectedCourse');
+        const selectedProductSpan = document.getElementById('selectedProduct');
+        const finalTotalSpan = document.getElementById('finalTotal');
+
+        if (this.selectedCourse || this.selectedProduct) {
+            confirmationSection.style.display = 'block';
+            
+            // コース名を設定
+            if (this.selectedCourse) {
+                const courseNames = {
+                    light: 'ライトコース',
+                    basic: 'ベーシックコース',
+                    premium: 'プレミアムコース'
+                };
+                selectedCourseSpan.textContent = courseNames[this.selectedCourse];
+            } else {
+                selectedCourseSpan.textContent = '未選択';
+            }
+
+            // 製品名を設定
+            if (this.selectedProduct) {
+                const productNames = {
+                    kerafors: 'ケラフォース',
+                    angie: 'アンジー',
+                    nectar: 'ネクター'
+                };
+                selectedProductSpan.textContent = productNames[this.selectedProduct];
+            } else {
+                selectedProductSpan.textContent = '未選択';
+            }
+
+            // 合計金額を設定
+            let total = 0;
+            
+            // 縮毛矯正&カットの場合は常に¥19,500
+            if (this.selectedCategory === 'straightening') {
+                total = 19500;
+            } else {
+                // カテゴリ基本価格
+                if (this.selectedCategory && this.categoryPrices[this.selectedCategory]) {
+                    total += this.categoryPrices[this.selectedCategory];
+                }
+                
+                // コース追加料金（縮毛矯正以外）
+                if (this.selectedCourse && this.courseSurcharges[this.selectedCourse]) {
+                    total += this.courseSurcharges[this.selectedCourse];
+                }
+            }
+            
+            // 製品価格
+            if (this.selectedProduct && this.productPrices[this.selectedProduct]) {
+                if (this.selectedCourse === 'basic' || this.selectedCourse === 'premium') {
+                    total += this.productPrices[this.selectedProduct];
+                }
+            }
+            
+            finalTotalSpan.textContent = `¥${total.toLocaleString()}`;
+        } else {
+            confirmationSection.style.display = 'none';
+        }
+    }
+
+    resetSelection() {
+        // 選択をクリア
+        this.selectedCourse = null;
+        this.selectedProduct = null;
+
+        // UIをリセット（通常のコースカードと横並びコースカード両方）
+        document.querySelectorAll('.course-card, .course-card-horizontal, .product-card').forEach(card => {
+            card.classList.remove('selected');
+        });
+
+        // 製品選択セクションを非表示
+        document.getElementById('productSection').style.display = 'none';
+        document.getElementById('confirmationSection').style.display = 'none';
+
+        // 金額をリセット
+        this.updateTotal();
+
+        // スクロールトップ
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    loadProductImages() {
+        // 製品画像の読み込み
+        const productImages = {
+            kerafors: 'images/kerafors.jpg',
+            angie: 'images/angie.jpg',
+            nectar: 'images/nectar.jpg'
+        };
+
+        // 画像を設定
+        document.getElementById('keraforsImage').src = productImages.kerafors;
+        document.getElementById('angieImage').src = productImages.angie;
+        document.getElementById('nectarImage').src = productImages.nectar;
+    }
+
+    // タッチデバイス用の特別な処理
+    isTouchDevice() {
+        return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+    }
+}
+
+// アプリケーションの初期化
+document.addEventListener('DOMContentLoaded', () => {
+    const beautyMenu = new BeautyMenu();
+    
+    // グローバルにアクセス可能にする（デバッグ用）
+    window.beautyMenu = beautyMenu;
+    
+    console.log('美容室メニュー表が初期化されました');
+});
+
+// エラーハンドリング
+window.addEventListener('error', (e) => {
+    console.error('エラーが発生しました:', e.message);
+});
+
+// ページの可視性が変わったときの処理（タブレット対応）
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        // ページが非表示のときの処理（必要に応じて）
+        console.log('ページが非表示になりました');
+    } else {
+        // ページが表示されたときの処理
+        console.log('ページが表示されました');
+    }
+});
